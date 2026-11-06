@@ -25,10 +25,6 @@ tools:
       config_path: sub_agents/code_analyzer.yaml
       skip_summarization: true
 
-  - agent_tool:
-      config_path: sub_agents/tester.yaml
-      skip_summarization: true
-
 generate_content_config:
   thinking_config:
     thinking_budget: 4096
@@ -36,5 +32,4 @@ generate_content_config:
   max_output_tokens: 16384
 
 sub_agents:
-  - config_path: sub_agents/code_analyzer.yaml
   - config_path: sub_agents/tester.yaml

@@ -23,7 +23,10 @@ class CompetitionLoader(yaml.SafeLoader):
 
 
 def include_file(loader, node):
-    relative_path = Path(loader.name).parent / loader.construct_scalar(node)
+    relative_path = (
+        Path(loader.name).parent / loader.construct_scalar(node)
+    )
+
     resolved_path = relative_path.resolve()
 
     if not resolved_path.is_relative_to(ROOT):
@@ -77,11 +80,9 @@ def validate_agent(path, expected_tools=None):
 
     for tool in tools:
 
-        # Built-in tool validation
         if isinstance(tool, str):
             normal_tools.add(tool)
 
-        # AgentTool reference validation
         elif isinstance(tool, dict):
 
             assert set(tool.keys()) == {"agent_tool"}, (
@@ -109,11 +110,11 @@ def validate_agent(path, expected_tools=None):
             ).resolve()
 
             assert resolved_path.is_relative_to(ROOT), (
-                f"Agent tool path outside project: {resolved_path}"
+                f"AgentTool path outside project: {resolved_path}"
             )
 
             assert resolved_path.is_file(), (
-                f"Agent tool config not found: {resolved_path}"
+                f"AgentTool config not found: {resolved_path}"
             )
 
             agent_tool_paths.add(config_path)
@@ -131,7 +132,7 @@ def validate_agent(path, expected_tools=None):
 
     if expected_tools is not None:
         assert normal_tools == expected_tools, (
-            f"Unexpected built-in tools in {path}"
+            f"Unexpected built-in tools in {path}: {normal_tools}"
         )
 
     return config
@@ -178,49 +179,27 @@ def validate_evaluation(path):
     return evaluation
 
 
-def main():
+def validate_delegation(root_config):
 
-    print("=" * 50)
-    print("GEMMA AGENT CONFIGURATION VALIDATION")
-    print("=" * 50)
+    root_tools = root_config.get("tools", [])
 
-    # 1. Validate Root Agent
-    root_config = validate_agent(
-        ROOT / "agent.yaml"
-    )
-
-    # 2. Read-only tools for sub-agents
-    read_only_tools = {
-        "read_file",
-        "search_similar_code",
-        "get_code_neighbors",
-        "get_code_subgraph",
+    # Code Analyzer must be registered as AgentTool
+    agent_tool_paths = {
+        tool["agent_tool"]["config_path"]
+        for tool in root_tools
+        if isinstance(tool, dict)
+        and isinstance(tool.get("agent_tool"), dict)
     }
 
-    # 3. Validate Code Analyzer
-    analyzer_config = validate_agent(
-        ROOT / "sub_agents" / "code_analyzer.yaml",
-        expected_tools=read_only_tools,
-    )
-
-    # 4. Validate Testing Agent
-    tester_config = validate_agent(
-        ROOT / "sub_agents" / "tester.yaml",
-        expected_tools=read_only_tools,
-    )
-
-    # 5. Check model consistency
-    models = {
-        root_config["model"],
-        analyzer_config["model"],
-        tester_config["model"],
+    expected_agent_tools = {
+        "sub_agents/code_analyzer.yaml"
     }
 
-    assert len(models) == 1, (
-        "All agents must use the same model"
+    assert agent_tool_paths == expected_agent_tools, (
+        f"Invalid AgentTool registrations: {agent_tool_paths}"
     )
 
-    # 6. Check sub-agent connections
+    # Tester must be registered through sub_agents
     sub_agents = root_config.get("sub_agents", [])
 
     assert isinstance(sub_agents, list), (
@@ -233,23 +212,70 @@ def main():
         if isinstance(item, dict)
     }
 
-    required_agents = {
-        "sub_agents/code_analyzer.yaml",
-        "sub_agents/tester.yaml",
+    expected_sub_agents = {
+        "sub_agents/tester.yaml"
     }
 
-    missing_agents = required_agents - connected_paths
-
-    assert not missing_agents, (
-        f"Missing sub-agent connections: {missing_agents}"
+    assert connected_paths == expected_sub_agents, (
+        f"Invalid sub-agent connections: {connected_paths}"
     )
 
-    # 7. Validate evaluation settings
+    return agent_tool_paths, connected_paths
+
+
+def main():
+
+    print("=" * 50)
+    print("GEMMA AGENT CONFIGURATION VALIDATION")
+    print("=" * 50)
+
+    # 1. Root Agent
+    root_config = validate_agent(
+        ROOT / "agent.yaml"
+    )
+
+    # 2. Read-only tool permissions
+    read_only_tools = {
+        "read_file",
+        "search_similar_code",
+        "get_code_neighbors",
+        "get_code_subgraph",
+    }
+
+    # 3. Code Analyzer
+    analyzer_config = validate_agent(
+        ROOT / "sub_agents" / "code_analyzer.yaml",
+        expected_tools=read_only_tools,
+    )
+
+    # 4. Testing Agent
+    tester_config = validate_agent(
+        ROOT / "sub_agents" / "tester.yaml",
+        expected_tools=read_only_tools,
+    )
+
+    # 5. Model consistency
+    models = {
+        root_config["model"],
+        analyzer_config["model"],
+        tester_config["model"],
+    }
+
+    assert len(models) == 1, (
+        f"Model mismatch found: {models}"
+    )
+
+    # 6. Delegation architecture
+    agent_tool_paths, connected_paths = (
+        validate_delegation(root_config)
+    )
+
+    # 7. Evaluation configuration
     evaluation = validate_evaluation(
         ROOT / "eval_config.yaml"
     )
 
-    # 8. Display validation report
+    # 8. Report
     print("\nAgent Configuration")
     print("-" * 30)
 
@@ -259,15 +285,13 @@ def main():
 
     print("\nModel:", root_config["model"])
 
-    print("\nTool Configuration")
+    print("\nDelegation Architecture")
     print("-" * 30)
 
-    print("Root Agent Built-in Tools:", len(root_config["tools"]))
-    print("Analyzer Tools:", len(analyzer_config["tools"]))
-    print("Tester Tools:", len(tester_config["tools"]))
-
-    print("\nAgentTool References:", 2)
-    print("Sub-agent connections: Valid")
+    print("Code Analyzer: AgentTool")
+    print("Testing Agent: sub_agents")
+    print("AgentTool registrations:", len(agent_tool_paths))
+    print("Sub-agent registrations:", len(connected_paths))
 
     print("\nEvaluation Configuration")
     print("-" * 30)
