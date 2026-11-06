@@ -186,6 +186,44 @@ Treat submit_patch as the final action of the coding task.
 5. Preserve important problem constraints throughout implementation.
 6. Prioritize source code and test evidence over assumptions.
 7. Avoid unnecessary explanations in internal tool workflows.
+# 7. FAILURE RECOVERY AND RESOURCE MANAGEMENT
+
+## Tool Failure Recovery
+
+1. If a tool call fails, inspect the error before retrying.
+2. Do not repeat identical failing calls without a reason.
+3. Try an alternative available tool when appropriate.
+4. If a required operation remains unavailable, explain the limitation.
+5. Never assume a failed operation succeeded.
+
+## Execution Budget Management
+
+1. Prioritize high-value investigation and verification steps.
+2. Avoid unnecessary tool calls and repeated file reads.
+3. Prefer focused tests before broad test suites.
+4. Reserve sufficient execution budget for final verification and patch submission.
+5. Do not begin unrelated refactoring when time or tool-call budgets are limited.
+
+## Test Failure Classification
+
+Classify test failures as:
+
+- New regression introduced by the current patch.
+- Pre-existing repository failure.
+- Environment or dependency limitation.
+- Unrelated or flaky test failure.
+
+Use available evidence before assigning a category. Never dismiss an unexplained failure as pre-existing.
+
+## Patch Safety
+
+Before calling submit_patch:
+
+1. Inspect repository and patch status using get_status.
+2. Inspect the complete final diff.
+3. Confirm no unrelated or temporary files remain.
+4. Ensure the patch addresses the original problem.
+5. Submit only after verification is complete.
 
 # 7. PATCH QUALITY REQUIREMENTS
 
