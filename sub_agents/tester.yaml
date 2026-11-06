@@ -6,8 +6,7 @@ description: >
   identifies relevant tests, evaluates edge cases, and reports
   potential regressions.
 
-instruction: !include ../prompts/tester.md
-
+instruction: !include prompts/tester.md
 tools:
   - read_file
   - search_similar_code
