@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Virtual environment
+venv/
+.venv/
+
+# Environment secrets
+.env
+.env.*
+
+# IDE
+.vscode/
+
+# Experiment outputs
+*.log
+outputs/
+checkpoints/
+
+# Large competition dataset
+data/raw/
+data/snapshots/
+data/embeddings/
+data/graphs/
+data/wheels/
+
+# Python testing
+.pytest_cache/
+.coverage
