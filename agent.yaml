@@ -17,6 +17,11 @@ tools:
   - search_similar_code
   - get_code_neighbors
   - get_code_subgraph
+generate_content_config:
+  thinking_config:
+    thinking_budget: 4096
+    include_thoughts: true
+  max_output_tokens: 16384
 sub_agents:
   - config_path: sub_agents/code_analyzer.yaml
   - config_path: sub_agents/tester.yaml
