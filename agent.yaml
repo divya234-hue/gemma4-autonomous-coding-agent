@@ -1,3 +1,4 @@
+
 name: gemma_coding_agent
 
 model: gemma-4-e4b-it-qat-w4a16-ct
@@ -19,6 +20,14 @@ tools:
   - search_similar_code
   - get_code_neighbors
   - get_code_subgraph
+
+  - agent_tool:
+      config_path: sub_agents/code_analyzer.yaml
+      skip_summarization: true
+
+  - agent_tool:
+      config_path: sub_agents/tester.yaml
+      skip_summarization: true
 
 generate_content_config:
   thinking_config:

@@ -2,6 +2,7 @@
 from pathlib import Path
 import yaml
 
+
 ROOT = Path(__file__).resolve().parent.parent
 
 ALLOWED_TOOLS = {
@@ -26,10 +27,14 @@ def include_file(loader, node):
     resolved_path = relative_path.resolve()
 
     if not resolved_path.is_relative_to(ROOT):
-        raise ValueError(f"Include path outside project: {resolved_path}")
+        raise ValueError(
+            f"Include path outside project: {resolved_path}"
+        )
 
     if not resolved_path.is_file():
-        raise FileNotFoundError(f"Included file not found: {resolved_path}")
+        raise FileNotFoundError(
+            f"Included file not found: {resolved_path}"
+        )
 
     return resolved_path.read_text(encoding="utf-8")
 
@@ -45,35 +50,111 @@ def load_config(path):
 def validate_agent(path, expected_tools=None):
     config = load_config(path)
 
-    assert isinstance(config, dict), f"Invalid agent config: {path}"
-    assert config.get("name"), f"Missing agent name: {path}"
-    assert config.get("model"), f"Missing agent model: {path}"
-    assert config.get("instruction"), f"Instruction not loaded: {path}"
+    assert isinstance(config, dict), (
+        f"Invalid agent config: {path}"
+    )
+
+    assert config.get("name"), (
+        f"Missing agent name: {path}"
+    )
+
+    assert config.get("model"), (
+        f"Missing agent model: {path}"
+    )
+
+    assert config.get("instruction"), (
+        f"Instruction not loaded: {path}"
+    )
 
     tools = config.get("tools", [])
 
-    assert isinstance(tools, list), f"Tools must be a list: {path}"
+    assert isinstance(tools, list), (
+        f"Tools must be a list: {path}"
+    )
 
-    unknown_tools = set(tools) - ALLOWED_TOOLS
-    assert not unknown_tools, f"Unknown tools: {unknown_tools}"
+    normal_tools = set()
+    agent_tool_paths = set()
+
+    for tool in tools:
+
+        # Built-in tool validation
+        if isinstance(tool, str):
+            normal_tools.add(tool)
+
+        # AgentTool reference validation
+        elif isinstance(tool, dict):
+
+            assert set(tool.keys()) == {"agent_tool"}, (
+                f"Invalid tool dictionary in {path}: {tool}"
+            )
+
+            agent_tool = tool["agent_tool"]
+
+            assert isinstance(agent_tool, dict), (
+                f"agent_tool must be a dictionary: {path}"
+            )
+
+            config_path = agent_tool.get("config_path")
+
+            assert config_path, (
+                f"Missing agent_tool config_path: {path}"
+            )
+
+            assert agent_tool.get("skip_summarization") is True, (
+                f"skip_summarization must be true: {path}"
+            )
+
+            resolved_path = (
+                path.parent / config_path
+            ).resolve()
+
+            assert resolved_path.is_relative_to(ROOT), (
+                f"Agent tool path outside project: {resolved_path}"
+            )
+
+            assert resolved_path.is_file(), (
+                f"Agent tool config not found: {resolved_path}"
+            )
+
+            agent_tool_paths.add(config_path)
+
+        else:
+            raise ValueError(
+                f"Unsupported tool format in {path}: {tool}"
+            )
+
+    unknown_tools = normal_tools - ALLOWED_TOOLS
+
+    assert not unknown_tools, (
+        f"Unknown tools in {path}: {unknown_tools}"
+    )
 
     if expected_tools is not None:
-        assert set(tools) == expected_tools, (
-            f"Unexpected tools in {path}"
+        assert normal_tools == expected_tools, (
+            f"Unexpected built-in tools in {path}"
         )
 
     return config
 
 
 def validate_evaluation(path):
-    assert path.is_file(), f"Evaluation config not found: {path}"
+    assert path.is_file(), (
+        f"Evaluation config not found: {path}"
+    )
 
-    config = yaml.safe_load(path.read_text(encoding="utf-8"))
+    config = yaml.safe_load(
+        path.read_text(encoding="utf-8")
+    )
 
-    assert isinstance(config, dict), "Invalid evaluation config"
+    assert isinstance(config, dict), (
+        "Invalid evaluation config"
+    )
 
     evaluation = config.get("evaluation")
-    assert isinstance(evaluation, dict), "Missing evaluation section"
+
+    assert isinstance(evaluation, dict), (
+        "Missing evaluation section"
+    )
 
     required_fields = {
         "timeout_seconds": (1, 3600),
@@ -83,6 +164,7 @@ def validate_evaluation(path):
     }
 
     for field, (minimum, maximum) in required_fields.items():
+
         value = evaluation.get(field)
 
         assert type(value) is int, (
@@ -97,12 +179,15 @@ def validate_evaluation(path):
 
 
 def main():
+
     print("=" * 50)
     print("GEMMA AGENT CONFIGURATION VALIDATION")
     print("=" * 50)
 
     # 1. Validate Root Agent
-    root_config = validate_agent(ROOT / "agent.yaml")
+    root_config = validate_agent(
+        ROOT / "agent.yaml"
+    )
 
     # 2. Read-only tools for sub-agents
     read_only_tools = {
@@ -177,11 +262,12 @@ def main():
     print("\nTool Configuration")
     print("-" * 30)
 
-    print("Root Agent Tools:", len(root_config["tools"]))
+    print("Root Agent Built-in Tools:", len(root_config["tools"]))
     print("Analyzer Tools:", len(analyzer_config["tools"]))
     print("Tester Tools:", len(tester_config["tools"]))
 
-    print("\nSub-agent connections: Valid")
+    print("\nAgentTool References:", 2)
+    print("Sub-agent connections: Valid")
 
     print("\nEvaluation Configuration")
     print("-" * 30)
