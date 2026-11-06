@@ -45,8 +45,9 @@ def load_config(path):
 def validate_agent(path, expected_tools=None):
     config = load_config(path)
 
+    assert isinstance(config, dict), f"Invalid agent config: {path}"
     assert config.get("name"), f"Missing agent name: {path}"
-    assert config.get("model"), f"Missing model: {path}"
+    assert config.get("model"), f"Missing agent model: {path}"
     assert config.get("instruction"), f"Instruction not loaded: {path}"
 
     tools = config.get("tools", [])
@@ -64,11 +65,46 @@ def validate_agent(path, expected_tools=None):
     return config
 
 
+def validate_evaluation(path):
+    assert path.is_file(), f"Evaluation config not found: {path}"
+
+    config = yaml.safe_load(path.read_text(encoding="utf-8"))
+
+    assert isinstance(config, dict), "Invalid evaluation config"
+
+    evaluation = config.get("evaluation")
+    assert isinstance(evaluation, dict), "Missing evaluation section"
+
+    required_fields = {
+        "timeout_seconds": (1, 3600),
+        "max_tool_calls": (1, 1000),
+        "max_time_minutes": (1, 1440),
+        "max_turns": (1, 10000),
+    }
+
+    for field, (minimum, maximum) in required_fields.items():
+        value = evaluation.get(field)
+
+        assert type(value) is int, (
+            f"{field} must be an integer"
+        )
+
+        assert minimum <= value <= maximum, (
+            f"{field} must be between {minimum} and {maximum}"
+        )
+
+    return evaluation
+
+
 def main():
+    print("=" * 50)
+    print("GEMMA AGENT CONFIGURATION VALIDATION")
+    print("=" * 50)
+
     # 1. Validate Root Agent
     root_config = validate_agent(ROOT / "agent.yaml")
 
-    # 2. Validate Code Analyzer
+    # 2. Read-only tools for sub-agents
     read_only_tools = {
         "read_file",
         "search_similar_code",
@@ -76,31 +112,40 @@ def main():
         "get_code_subgraph",
     }
 
+    # 3. Validate Code Analyzer
     analyzer_config = validate_agent(
         ROOT / "sub_agents" / "code_analyzer.yaml",
         expected_tools=read_only_tools,
     )
 
-    # 3. Validate Testing Agent
+    # 4. Validate Testing Agent
     tester_config = validate_agent(
         ROOT / "sub_agents" / "tester.yaml",
         expected_tools=read_only_tools,
     )
 
-    # 4. Check model consistency
+    # 5. Check model consistency
     models = {
         root_config["model"],
         analyzer_config["model"],
         tester_config["model"],
     }
 
-    assert len(models) == 1, "All agents must use the same model"
+    assert len(models) == 1, (
+        "All agents must use the same model"
+    )
 
-    # 5. Check sub-agent connections
+    # 6. Check sub-agent connections
     sub_agents = root_config.get("sub_agents", [])
 
+    assert isinstance(sub_agents, list), (
+        "sub_agents must be a list"
+    )
+
     connected_paths = {
-        item.get("config_path") for item in sub_agents
+        item.get("config_path")
+        for item in sub_agents
+        if isinstance(item, dict)
     }
 
     required_agents = {
@@ -114,23 +159,39 @@ def main():
         f"Missing sub-agent connections: {missing_agents}"
     )
 
-    # 6. Display validation report
-    print("=" * 45)
-    print("GEMMA AGENT CONFIGURATION VALIDATION")
-    print("=" * 45)
+    # 7. Validate evaluation settings
+    evaluation = validate_evaluation(
+        ROOT / "eval_config.yaml"
+    )
 
-    print("\nRoot Agent:", root_config["name"])
+    # 8. Display validation report
+    print("\nAgent Configuration")
+    print("-" * 30)
+
+    print("Root Agent:", root_config["name"])
     print("Code Analyzer:", analyzer_config["name"])
     print("Testing Agent:", tester_config["name"])
 
     print("\nModel:", root_config["model"])
 
-    print("\nRoot Agent Tools:", len(root_config["tools"]))
+    print("\nTool Configuration")
+    print("-" * 30)
+
+    print("Root Agent Tools:", len(root_config["tools"]))
     print("Analyzer Tools:", len(analyzer_config["tools"]))
     print("Tester Tools:", len(tester_config["tools"]))
 
     print("\nSub-agent connections: Valid")
-    print("\nAll local configuration checks passed!")
+
+    print("\nEvaluation Configuration")
+    print("-" * 30)
+
+    for field, value in evaluation.items():
+        print(f"{field}: {value}")
+
+    print("\n" + "=" * 50)
+    print("ALL LOCAL CONFIGURATION CHECKS PASSED!")
+    print("=" * 50)
 
 
 if __name__ == "__main__":
