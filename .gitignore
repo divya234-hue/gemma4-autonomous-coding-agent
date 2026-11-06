@@ -1,13 +1,3 @@
-# Python
-__pycache__/
-*.py[cod]
-*.egg-info/
-
-# Virtual environment
-venv/
-.venv/
-
-# Environment secrets
 .env
 .env.*
 
@@ -19,13 +9,24 @@ venv/
 outputs/
 checkpoints/
 
-# Large competition dataset
+# Competition datasets
 data/raw/
 data/snapshots/
 data/embeddings/
 data/graphs/
 data/wheels/
 
-# Python testing
+# Python environments
+venv/
+.venv/
+
+# Python generated files
+__pycache__/
+*.py[cod]
 .pytest_cache/
 .coverage
+
+# Build artifacts
+build/
+dist/
+*.egg-info/
